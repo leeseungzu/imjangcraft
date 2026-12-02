@@ -144,6 +144,12 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
 .intro .mc.big i{font-style:normal}
 .intro .ifoot{font-size:11.5px;color:var(--mut);line-height:1.5;margin-top:4px}
 .lg .again{display:inline-block;margin-top:6px;color:#9fd0ff;text-decoration:underline;cursor:pointer;background:none;border:0;font:inherit;padding:0}
+
+.fnd .seg{margin-top:0}.fnd .seg .mc{flex:1;min-height:42px;font-size:16px}
+.gl{margin:8px 0 4px;background:#2a2a2e;border:1px solid #000;padding:6px 10px}
+.gl summary{cursor:pointer;color:#9fd0ff;font-size:13.5px}
+.gl dl{margin:8px 0 2px;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px;line-height:1.5}
+.gl dt{color:var(--gold);white-space:nowrap}.gl dd{margin:0;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -160,7 +166,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
    <div class="it" id="intro-t">임장크래프트가 뭐예요?</div>
    <p>직접 발로 뛴 임장 기록의 아파트를 <b>국토부 실거래로 매달 다시 채점</b>한 블록 지도예요.</p>
    <div class="is" id="intro-s"></div>
-   <button class="mc gold big" id="go-find"><i>₩</i>내 투자금으로 살 수 있는 단지 찾기</button>
+   <button class="mc gold big" id="go-find"><i>₩</i>투자금·예산으로 살 수 있는 단지 찾기</button>
    <button class="mc big" id="go-map">지역 지도 둘러보기</button>
    <button class="mc big" id="go-search">단지 이름으로 찾기</button>
    <div class="ifoot">팻말 %는 지역마다 임장 시점이 달라 <b>2022년 고점 대비 지금 가격</b>으로 맞췄어요. 투자 권유가 아닌 참고용이에요.</div>
@@ -455,34 +461,49 @@ const favId=a=>a.rk+'|'+a.n+'|'+a.a;
 const saveFav=()=>{try{localStorage.setItem(FAVK,JSON.stringify([...FAV]))}catch(e){}};
 const JSTD=rk=>rk==='se'?70:(rk==='ic'||rk==='bd')?80:85;
 const peak22=a=>{const v=a.s.slice(0,4).filter(x=>x!=null).sort((x,y)=>x-y);if(v.length<2)return null;const m=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2,mx=v[v.length-1];return mx<=m*1.3?mx:m};
-const FS={bud:2,scope:'all',sort:'rec',fav:false};
+const FS={mode:'gap',bud:2,price:5,area:'all',scope:'all',sort:'rec',fav:false};
 const BUDS=[[0.5,'5천 이하'],[1,'1억 이하'],[2,'2억 이하'],[3,'3억 이하'],[5,'5억 이하'],[99,'제한 없음']];
-const SORTS=[['rec','추천순'],['jr','전세가율 높은 순'],['pk','2022 고점보다 싼 순'],['gap','투자금 적은 순'],['up','임장 후 많이 오른 순']];
+const PRICES=[[3,'3억 이하'],[5,'5억 이하'],[7,'7억 이하'],[10,'10억 이하'],[15,'15억 이하'],[999,'제한 없음']];
+const AREAS=[['all','전체'],['s','소형 (~59㎡)'],['m','중형 (60~85㎡)'],['l','대형 (85㎡ 초과)']];
+const areaOk=a=>FS.area==='all'||(FS.area==='s'?a.a<=60:FS.area==='m'?(a.a>60&&a.a<=86):a.a>86);
+const SORTS={gap:[['rec','추천순'],['jr','전세가율 높은 순'],['pk','2022 고점보다 싼 순'],['gap','투자금 적은 순'],['up','임장 후 많이 오른 순']],
+ live:[['rec','추천순'],['price','매매가 낮은 순'],['pk','2022 고점보다 싼 순'],['new','새 아파트 순'],['big','대단지 순']]};
+const GLOSS=[['갭(투자금)','매매가에서 전세가를 뺀 돈. 전세를 끼고 살 때 실제로 내 돈이 드는 금액이에요.'],['전세가율','매매가 중 전세가가 차지하는 비율. 높을수록 갭이 작아요.'],['강의 기준','강의에서 배운 투자 검토 기준이에요. 전세가율이 서울 70%, 경기·인천 80%, 지방 85% 이상인지 봐요.'],['역전세 주의','전세가율이 95% 이상이면 전세가가 조금만 내려도 보증금을 돌려주기 어려울 수 있어요.'],['2022 고점 대비','2022년 가장 비쌌던 분기 가격과 지금 가격의 차이. 마이너스면 아직 고점보다 싸요.'],['임장 후','직접 임장했던 때 가격과 지금 가격의 차이예요.'],['깃발','단지 안까지 직접 걸어 본 곳이에요.'],['중앙값','거래 가격을 줄 세웠을 때 가운데 값. 한두 건 튀는 거래에 덜 흔들려요.']];
 function findRows(){
- const base=(FS.scope==='cur'&&REG)?A:ALL;
- let r=base.filter(a=>a.c&&a.cj&&a.cjn>=2&&a.cf!=='low').map(a=>{const pk=peak22(a);return{a,gap:a.c-a.cj,jr:Math.round(a.cj/a.c*100),pk,dd:pk?Math.round((a.c/pk-1)*100):null}});
- r=r.filter(x=>x.gap>0&&x.gap<=FS.bud);
+ const base=(FS.scope==='cur'&&REG)?A:ALL,live=FS.mode==='live';
+ let r=base.filter(a=>a.c&&a.cf!=='low'&&areaOk(a)&&(live||(a.cj&&a.cjn>=2))).map(a=>{const pk=peak22(a);return{a,gap:a.cj?a.c-a.cj:null,jr:a.cj?Math.round(a.cj/a.c*100):null,pk,dd:pk?Math.round((a.c/pk-1)*100):null}});
+ r=live?r.filter(x=>x.a.c<=FS.price):r.filter(x=>x.gap>0&&x.gap<=FS.bud);
  if(FS.fav)r=r.filter(x=>FAV.has(favId(x.a)));
  const sc=x=>(x.jr>=95?-100:0)+Math.min(x.jr-JSTD(x.a.rk),15)+(x.dd!=null?Math.min(-x.dd,30)*0.5:0)+(x.a.f?3:0);
- const k={rec:(x,y)=>sc(y)-sc(x),jr:(x,y)=>y.jr-x.jr,pk:(x,y)=>(x.dd??99)-(y.dd??99),gap:(x,y)=>x.gap-y.gap,up:(x,y)=>y.a.ch-x.a.ch}[FS.sort];
+ const sl=x=>(x.dd!=null?Math.min(-x.dd,30)*0.6:0)+(x.a.y>=2015?6:x.a.y>=2005?3:0)+((x.a.hh||0)>=1000?3:0)+(x.a.f?3:0);
+ const k={rec:live?(x,y)=>sl(y)-sl(x):(x,y)=>sc(y)-sc(x),jr:(x,y)=>y.jr-x.jr,pk:(x,y)=>(x.dd??99)-(y.dd??99),gap:(x,y)=>x.gap-y.gap,up:(x,y)=>y.a.ch-x.a.ch,
+  price:(x,y)=>x.a.c-y.a.c,new:(x,y)=>(y.a.y||0)-(x.a.y||0),big:(x,y)=>(y.a.hh||0)-(x.a.hh||0)}[FS.sort];
  return r.sort(k)}
-function renderFind(){$('s-title').textContent='투자 후보 찾기';
+function renderFind(){const live=FS.mode==='live';$('s-title').textContent=live?'실거주 단지 찾기':'투자 후보 찾기';
+ if(!SORTS[FS.mode].some(o=>o[0]===FS.sort))FS.sort='rec';
  const rows=findRows(),shown=rows.slice(0,60);
  const btn=(grp,v,l,cur)=>`<button class="mc" data-${grp}="${v}" aria-pressed="${cur===v}">${l}</button>`;
- sbody.innerHTML=`<div class="fnd"><div class="meta">내 투자금(매매가−전세가)으로 들어갈 수 있는 임장 단지를 최근 실거래로 골라 줘요.</div>
- <div class="lab">내 투자금(갭)</div><div class="ctl">${BUDS.map(b=>btn('bud',b[0],b[1],FS.bud)).join('')}</div>
+ sbody.innerHTML=`<div class="fnd"><div class="ctl seg">${btn('mode','gap','갭 투자','x'+FS.mode).replace('aria-pressed="false"',`aria-pressed="${!live}"`)}${btn('mode','live','실거주','x'+FS.mode).replace('aria-pressed="false"',`aria-pressed="${live}"`)}</div>
+ <div class="meta">${live?'살 집을 찾을 때: 매매가와 평형으로 임장 단지를 골라 줘요.':'전세를 끼고 살 때: 내 투자금(매매가−전세가)으로 들어갈 수 있는 임장 단지를 골라 줘요.'}</div>
+ <details class="gl"><summary>갭·전세가율이 뭐예요? (용어 설명)</summary><dl>${GLOSS.map(g=>`<dt>${g[0]}</dt><dd>${g[1]}</dd>`).join('')}</dl></details>
+ ${live?`<div class="lab">매매가</div><div class="ctl">${PRICES.map(b=>btn('price',b[0],b[1],FS.price)).join('')}</div>`:`<div class="lab">내 투자금(갭)</div><div class="ctl">${BUDS.map(b=>btn('bud',b[0],b[1],FS.bud)).join('')}</div>`}
+ <div class="lab">평형 (전용면적)</div><div class="ctl">${AREAS.map(b=>btn('area',b[0],b[1],FS.area)).join('')}</div>
  <div class="lab">범위</div><div class="ctl"><button class="mc" data-scope="all" aria-pressed="${FS.scope==='all'}">전국</button>${REG?`<button class="mc" data-scope="cur" aria-pressed="${FS.scope==='cur'}">${esc(REG.name.replace('편',''))}만</button>`:''}<button class="mc" data-favonly="1" aria-pressed="${FS.fav}">★ 관심 단지만 (${FAV.size})</button></div>
- <div class="lab">정렬</div><div class="ctl">${SORTS.map(o=>btn('sort',o[0],o[1],FS.sort)).join('')}</div>
- ${FS.sort==='rec'?'<div class="meta">추천순: 전세가율이 강의 기준 이상이면서 95% 미만이고, 2022 고점보다 많이 싸고, 직접 단지 임장한 곳을 위로 올렸어요.</div>':''}<div class="cnt">${rows.length}곳 ${rows.length>60?'(위 60곳만 표시)':''}</div>
- ${shown.length?shown.map((x,i)=>{const a=x.a,R=REGS[a.rk];const std=JSTD(a.rk);
-  const ch=[x.jr>=std?`<span class="chip g">전세가율 ${x.jr}% · 강의 기준(${std}%) 이상</span>`:`<span class="chip">전세가율 ${x.jr}%</span>`];
-  if(x.jr>=95)ch.push('<span class="chip r">역전세 주의</span>');if(x.dd!=null)ch.push(`<span class="chip ${x.dd<0?'y':''}">2022 고점 대비 ${x.dd>0?'+':''}${x.dd}%</span>`);
+ <div class="lab">정렬</div><div class="ctl">${SORTS[FS.mode].map(o=>btn('sort',o[0],o[1],FS.sort)).join('')}</div>
+ ${FS.sort==='rec'?`<div class="meta">${live?'추천순: 2022 고점보다 많이 싸고, 새 아파트이거나 대단지이고, 직접 단지 임장한 곳을 위로 올렸어요.':'추천순: 전세가율이 강의 기준 이상이면서 95% 미만이고, 2022 고점보다 많이 싸고, 직접 단지 임장한 곳을 위로 올렸어요.'}</div>`:''}<div class="cnt">${rows.length}곳 ${rows.length>60?'(위 60곳만 표시)':''}</div>
+ ${shown.length?shown.map(x=>{const a=x.a,R=REGS[a.rk];const std=JSTD(a.rk);const ch=[];
+  if(x.jr!=null)ch.push(!live&&x.jr>=std?`<span class="chip g">전세가율 ${x.jr}% · 강의 기준(${std}%) 이상</span>`:`<span class="chip">전세가율 ${x.jr}%</span>`);
+  if(!live&&x.jr>=95)ch.push('<span class="chip r">역전세 주의</span>');if(x.dd!=null)ch.push(`<span class="chip ${x.dd<0?'y':''}">2022 고점 대비 ${x.dd>0?'+':''}${x.dd}%</span>`);
   ch.push(`<span class="chip ${a.ch>=0?'g':'r'}">임장 후 ${fmt(a.ch)}</span>`);
+  if(live&&a.hh)ch.push(`<span class="chip">${a.hh.toLocaleString()}세대</span>`);
   if(a.f)ch.push('<span class="chip">깃발</span>');if(FAV.has(favId(a)))ch.push('<span class="chip y">★ 관심</span>');
-  return `<button class="fr" data-fi="${ALL.indexOf(a)}"><div class="t1"><span class="nm">${esc(a.n)}</span><span class="gp">갭 ${won(x.gap)}</span></div>
-  <div class="t2">${esc(R.city)} ${esc(a.g)} ${esc(a.d)} · ${a.a}㎡ · ${a.y||''}${a.y?'년':''} · 매매 ${won(a.c)} / 전세 ${won(a.cj)}</div><div class="t3">${ch.join('')}</div></button>`}).join(''):'<div class="box">조건에 맞는 단지가 없어요. 투자금을 늘리거나 범위를 전국으로 바꿔 보세요.</div>'}
- <div class="foot">최근(2026.06~11) 같은 평형 매매·전세 실거래 중앙값 기준이에요. 전세 거래가 2건 미만이거나 평형 매칭이 불확실한 단지는 뺐어요. 전세가율이 높을수록 투자금은 적지만 역전세 위험도 커져요. 세금·중개비·대출 이자는 빠져 있고, 매수·매도 권유가 아니에요.</div></div>`;
+  return `<button class="fr" data-fi="${ALL.indexOf(a)}"><div class="t1"><span class="nm">${esc(a.n)}</span><span class="gp">${live?'매매 '+won(a.c):'갭 '+won(x.gap)}</span></div>
+  <div class="t2">${esc(R.city)} ${esc(a.g)} ${esc(a.d)} · ${a.a}㎡ · ${a.y||''}${a.y?'년':''} · ${live?(a.cj?'전세 '+won(a.cj):'전세 거래 적음'):'매매 '+won(a.c)+' / 전세 '+won(a.cj)}</div><div class="t3">${ch.join('')}</div></button>`}).join(''):`<div class="box">조건에 맞는 단지가 없어요. ${live?'매매가나 평형 조건을':'투자금이나 평형 조건을'} 넓혀 보세요.</div>`}
+ <div class="foot">최근(${RECENT}) 같은 평형 매매·전세 실거래 중앙값 기준이에요. 평형 매칭이 불확실한 단지는 뺐어요.${live?'':' 전세 거래가 2건 미만인 단지도 뺐어요. 전세가율이 높을수록 투자금은 적지만 역전세 위험도 커져요.'} 세금·중개비·대출 이자는 빠져 있고, 매수·매도 권유가 아니에요.</div></div>`;
+ sbody.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{FS.mode=b.dataset.mode;render()});
  sbody.querySelectorAll('[data-bud]').forEach(b=>b.onclick=()=>{FS.bud=+b.dataset.bud;render()});
+ sbody.querySelectorAll('[data-price]').forEach(b=>b.onclick=()=>{FS.price=+b.dataset.price;render()});
+ sbody.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{FS.area=b.dataset.area;render()});
  sbody.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{FS.scope=b.dataset.scope;render()});
  sbody.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{FS.sort=b.dataset.sort;render()});
  sbody.querySelector('[data-favonly]').onclick=()=>{FS.fav=!FS.fav;render()};
