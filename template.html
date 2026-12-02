@@ -157,6 +157,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
 .rp{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;background:rgba(20,20,24,.88);border:3px solid #000;box-shadow:inset 2px 2px 0 var(--hi);padding:8px 14px;text-align:center;color:#fff;min-width:220px}
 .rp[hidden]{display:none}.rpd{font:34px 'Do Hyeon',sans-serif;color:var(--gold);line-height:1.1}.rpn{font-size:13.5px;margin:2px 0 6px}.rp .mc{min-height:30px;font-size:13px;padding:0 12px}
 .mc.big2{display:flex;width:100%;min-height:46px;font-size:16px;gap:8px;margin-bottom:10px;justify-content:center}.mc.big2 i{font-style:normal}
+.mspark{width:100%;height:70px;background:#202024;border:1px solid #000;margin-top:6px}
 </style>
 </head>
 <body>
@@ -406,6 +407,23 @@ function bindFav(a){const b=$('favbtn');if(!b)return;b.onclick=()=>{const k=favI
 function render(){$('s-back').hidden=!stack.length;
  if(view.t==='apt'){renderApt(view.a);return bindFav(view.a)}if(view.t==='dong')return renderDong(view.d);if(view.t==='find')return renderFind();if(view.t==='chg')return renderChg();if(view.t==='score')return renderScore();renderRec()}
 function bindLists(){sbody.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openApt(A[+b.dataset.id],true));sbody.querySelectorAll('[data-dong]').forEach(b=>b.onclick=()=>openDong(dongs[b.dataset.dong],true))}
+// ===== 시장 대비 (한국부동산원 지수) =====
+function idxSeries(a,kind){const I=DATA.idx;if(!I)return null;const k=(I.map[a.rk]||{})[a.g];return k?I[kind||'sale'][k]:null}
+function idxAt(arr,v){if(!arr)return null;const m0=+DATA.idx.m0.slice(0,4)*12+(+DATA.idx.m0.slice(4))-1;let i=Math.max(0,Math.min(arr.length-1,v-m0));while(i>0&&arr[i]==null)i--;return arr[i]}
+function idxLast(arr){if(!arr)return null;for(let i=arr.length-1;i>=0;i--)if(arr[i]!=null)return arr[i];return null}
+const idxLastLab=()=>{const I=DATA.idx,m0=+I.m0.slice(0,4)*12+(+I.m0.slice(4))-1,v=m0+I.months-1;return `${Math.floor(v/12)}.${String(v%12+1).padStart(2,'0')}`};
+function mkt(a){const S=idxSeries(a);const v=vdate(a);if(!S||v>=1e9||a.ch==null)return null;const i0=idxAt(S,v),i1=idxLast(S);if(!i0||!i1)return null;const ic=(i1/i0-1)*100;return{ic,ex:a.ch-ic}}
+function mktBox(a){const S=idxSeries(a),m=mkt(a);if(!S||!m)return '';
+ const I=DATA.idx,m0=+I.m0.slice(0,4)*12+(+I.m0.slice(4))-1,vi=vdate(a)-m0;const vals=S.filter(x=>x!=null),lo=Math.min(...vals),hi=Math.max(...vals);
+ const W=300,H=70,X=i=>4+i*(W-8)/(S.length-1),Y=x=>H-6-(x-lo)/(hi-lo||1)*(H-12);
+ const pts=S.map((x,i)=>x==null?null:`${X(i).toFixed(1)},${Y(x).toFixed(1)}`).filter(Boolean).join(' ');
+ const mk=vi>=0&&vi<S.length&&S[vi]!=null?`<circle cx="${X(vi)}" cy="${Y(S[vi])}" r="4" fill="#ffd84a" stroke="#000"/>`:'';
+ const v=m.ex>=3?['강했어요','up']:m.ex<=-3?['약했어요','dn']:['비슷했어요',''];
+ return `<div class="box"><div class="bt">시장 대비 성적</div>
+ <div class="roi ${v[1]}">${m.ex>0?'+':''}${m.ex.toFixed(1)}%p</div><div class="meta">임장 이후 이 단지 ${fmt(a.ch)} · 같은 기간 ${esc(a.g)} 아파트 매매지수 ${fmt(m.ic)} → <b>시장보다 ${v[0]}</b></div>
+ <svg viewBox="0 0 ${W} ${H}" class="mspark" aria-label="${esc(a.g)} 매매지수 흐름"><polyline points="${pts}" fill="none" stroke="#9fd0ff" stroke-width="2"/>${mk}</svg>
+ <div class="meta">${esc(a.g)} 아파트 매매가격지수 (2022.01~${idxLastLab()}) · 노란 점 = 임장 시점 · 출처: 한국부동산원</div></div>`}
+
 function gapBox(a){if(a.bj==null)return '<div class="box"><div class="bt">그때 갭 투자했다면</div><div class="meta">이 평형의 당시 전세 거래가 없어 계산하지 못했어요.</div></div>';
  const jr0=Math.round(a.bj/a.b*100),jr1=a.cj?Math.round(a.cj/a.c*100):null;
  const roi=a.roi==null?'':`<div class="roi ${a.roi>=0?'up':'dn'}">${a.roi>0?'+':''}${a.roi}%</div><div class="meta">투자금(갭) ${won(a.gap)} 대비 매매가 ${a.c-a.b>=0?'+':''}${(a.c-a.b).toFixed(2)}억</div>`;
@@ -422,6 +440,7 @@ function renderApt(a){$('s-title').textContent=a.d.split(' ')[0]+' · 단지';
  ${a.m?`<div class="memo"><small>그때의 임장 메모</small>${esc(a.m)}</div>`:''}
  ${a.tips&&a.tips.length?`<div class="box ins"><div class="bt">강의로 다시 본 이 단지</div><ul>${a.tips.map(t=>`<li>${esc(t[0])} <small>${esc(t[1])}</small></li>`).join('')}</ul></div>`:''}
  ${gapBox(a)}
+ ${mktBox(a)}
  <details class="sec"><summary>상세 정보</summary><dl class="kv"><dt>기준 평형</dt><dd>${a.a}㎡</dd><dt>노션 기록가</dt><dd>${a.np?won(a.np):'기록 없음'}</dd>${a.rd?`<dt>임장 기록</dt><dd>${a.rd}</dd>`:''}${a.lease?'<dt>참고</dt><dd>최근 전세 거래에 장기전세(SH)가 섞여 갭 계산에서 뺐어요</dd>':''}<dt>최근 가격 기준</dt><dd>${a.cn?RECENT+' 거래 '+a.cn+'건 중앙값':'최근 거래가 없어 마지막 거래 가격'}</dd><dt>위치</dt><dd>${a.ap?'생활권 안 대략 위치':'오픈스트리트맵 단지 위치'}</dd></dl></details>`;
  drawSpark(a);bindSpark(a)}
 function sparkGeom(c,a){const w=c.clientWidth,h=c.clientHeight;const vs=a.s.filter(v=>v!=null).concat([a.b,a.c]);const lo=Math.min(...vs),hi=Math.max(...vs),pad=(hi-lo)*.15||.3;
@@ -572,6 +591,7 @@ function renderScore(){$('s-title').textContent='임장 성적표';
  <div class="meta">임장 당시 가격과 최근(${RECENT}) 실거래 중앙값을 비교했어요. 평형 매칭이 확실한 ${ok.length}곳이 대상이에요.</div>
  <div class="is4"><div><b>${upr(ok)}%</b><span>오른 단지 비율</span></div><div><b>${fmt(md(ok.map(a=>a.ch)))}</b><span>중위 변동</span></div><div><b>${g.length?Math.round(g.filter(a=>a.roi>0).length/g.length*100):0}%</b><span>갭 투자 수익 비율</span></div><div><b>${fmt(md(g.map(a=>a.roi)))}</b><span>갭 투자 중위 수익률</span></div></div>
  <div class="box"><div class="bt">깃발 단지 vs 목록만 적은 단지</div><div class="meta">깃발(직접 걸어 본 곳) ${fl.length}곳은 오른 비율 ${upr(fl)}%, 중위 ${fmt(fd)}. 목록만 적은 곳 ${nf.length}곳은 오른 비율 ${upr(nf)}%, 중위 ${fmt(nd)}.<br>${fd!=null&&nd!=null?(fd>=nd?'직접 걸어 본 곳이 더 잘 올랐어요.':'직접 걸어 본 곳이 오히려 덜 올랐어요. 지역과 임장 시점이 섞인 결과라, 아래 지역별 표와 함께 보세요.'):''}</div></div>
+ ${(()=>{const M=ok.map(a=>[a,mkt(a)]).filter(x=>x[1]);if(!M.length)return "";const w=M.filter(x=>x[1].ex>0).length;const fM=M.filter(x=>x[0].f),nM=M.filter(x=>!x[0].f);const r=L=>L.length?Math.round(L.filter(x=>x[1].ex>0).length/L.length*100):0;return `<div class="box"><div class="bt">시장 대비 성적 (한국부동산원 지수 기준)</div><div class="meta">같은 구 아파트 매매지수보다 더 오른 단지 <b>${w}곳 / ${M.length}곳 (${Math.round(w/M.length*100)}%)</b>. 임장 시점 차이를 지수로 걸러 낸 비교라, 순수한 단지 고르는 안목에 더 가까워요.<br>깃발 단지 ${r(fM)}% · 목록만 적은 단지 ${r(nM)}%가 시장을 이겼어요.</div></div>`})()}
  <div class="lab">지역별 성적 (중위 변동 높은 순)</div>
  <table class="t sc"><tr><th>지역</th><th>임장 시점</th><th>단지</th><th>오른 비율</th><th>중위 변동</th><th>갭 중위</th></tr>${regRows.map(x=>`<tr data-rk="${x.R.key}"><td>${esc(x.R.name.replace('편',''))}</td><td>${esc(x.per)}</td><td>${x.n}</td><td>${x.up}%</td><td>${fmt(x.ch)}</td><td>${x.roi==null?'—':fmt(x.roi)}</td></tr>`).join('')}</table>
  <div class="lab" style="font-size:15px;color:var(--gold);margin-top:16px">시기별 성적 (임장한 때 기준)</div><div class="meta">언제 임장했는지에 따라 성적이 얼마나 달랐는지 보여 줘요. 시장이 비쌌던 때 본 곳과 쌌던 때 본 곳을 비교해 보세요.</div>
