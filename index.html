@@ -131,7 +131,20 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
 .chip.g{background:#2f6b25}.chip.r{background:#7a2a20}.chip.y{background:#6b5a14}
 .star{min-height:36px!important;padding:0 12px!important}
 .star[aria-pressed="true"]{background:var(--gold)!important;color:#1f1206!important}
-.mc{text-shadow:1px 1px 0 rgba(0,0,0,.55)}.mc.gold,.mc[aria-pressed="true"],.star[aria-pressed="true"]{text-shadow:none}.fab .mc i{line-height:1;font-size:16px;margin-bottom:1px}</style>
+.mc{text-shadow:1px 1px 0 rgba(0,0,0,.55)}.mc.gold,.mc[aria-pressed="true"],.star[aria-pressed="true"]{text-shadow:none}.fab .mc i{line-height:1;font-size:16px;margin-bottom:1px}
+.intro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 28px));z-index:7;background:var(--stone);border:3px solid #000;box-shadow:inset 3px 3px 0 var(--hi),0 10px 30px rgba(0,0,0,.45);padding:16px 16px 12px;color:var(--ink)}
+.intro[hidden]{display:none}
+.intro .it{font:22px 'Do Hyeon',sans-serif;color:var(--gold);margin-bottom:6px}
+.intro p{font-size:14.5px;line-height:1.55;margin:0 0 10px}
+.intro .is{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.intro .is div{background:#2a2a2e;border:1px solid #000;text-align:center;padding:6px 2px}
+.intro .is b{display:block;font:20px 'Do Hyeon',sans-serif;color:#fff}
+.intro .is span{font-size:11.5px;color:var(--mut)}
+.intro .mc.big{display:flex;width:100%;min-height:46px;font-size:16px;margin-bottom:7px;gap:8px}
+.intro .mc.big i{font-style:normal}
+.intro .ifoot{font-size:11.5px;color:var(--mut);line-height:1.5;margin-top:4px}
+.lg .again{display:inline-block;margin-top:6px;color:#9fd0ff;text-decoration:underline;cursor:pointer;background:none;border:0;font:inherit;padding:0}
+</style>
 </head>
 <body>
 <div class="app">
@@ -143,6 +156,15 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
   <canvas id="cv" role="img" aria-label="임장 기록 아파트 블록 지도. 타워 높이는 선택한 시점의 실거래가, 색은 임장 당시 대비 변동률"></canvas>
   <div class="tip" id="tip" hidden></div>
   <div class="hint" id="hint"></div>
+  <div class="intro" id="intro" hidden role="dialog" aria-labelledby="intro-t">
+   <div class="it" id="intro-t">임장크래프트가 뭐예요?</div>
+   <p>직접 발로 뛴 임장 기록의 아파트를 <b>국토부 실거래로 매달 다시 채점</b>한 블록 지도예요.</p>
+   <div class="is" id="intro-s"></div>
+   <button class="mc gold big" id="go-find"><i>₩</i>내 투자금으로 살 수 있는 단지 찾기</button>
+   <button class="mc big" id="go-map">지역 지도 둘러보기</button>
+   <button class="mc big" id="go-search">단지 이름으로 찾기</button>
+   <div class="ifoot">팻말 %는 지역마다 임장 시점이 달라 <b>2022년 고점 대비 지금 가격</b>으로 맞췄어요. 투자 권유가 아닌 참고용이에요.</div>
+  </div>
   <button class="mc backbtn" id="back" hidden>← 전체 지도</button>
   <div class="fab" id="fab">
    <button class="mc gold" id="b-find" aria-label="투자 후보 찾기"><i>₩</i>후보</button>
@@ -158,7 +180,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
    <div class="row" role="group" aria-label="구 선택" id="gubtns"></div>
    <div class="row"><button class="mc" id="flagonly" aria-pressed="false">깃발 단지만</button><button class="mc" id="signs" aria-pressed="true">동네 팻말</button></div>
   </div>
-  <div class="pop" id="pop-legend" hidden><h4>지도 읽는 법</h4><div class="lg" id="legend"></div></div>
+  <div class="pop" id="pop-legend" hidden><h4>지도 읽는 법</h4><div class="lg" id="legend"></div><div class="lg"><button class="again" id="intro-again">처음 안내 다시 보기</button></div></div>
   <div class="timebar rg" id="timebar">
    <button class="mc green" id="play" aria-label="시간 재생">▶</button>
    <div class="when" id="when" aria-live="polite"></div>
@@ -273,7 +295,8 @@ function draw(){if(!terr)return;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,
    ctx.fillStyle=grade(m)[1];ctx.fillRect(box[0]+3,box[1]+3,4,hgt-6);ctx.fillStyle='#1f1206';ctx.fillText(label,X+3,Y-6)}}
  ctx.textAlign='start'}
 let pinHits=[];
-function regStat(k){const P=REGS[k].apts.filter(a=>a.cf!=='low');return{n:REGS[k].apts.length,m:med(P.map(a=>a.ch))}}
+function pkOf(a){const v=a.s.slice(0,4).filter(x=>x!=null).sort((x,y)=>x-y);if(v.length<2||!a.c)return null;const m=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2,mx=v[v.length-1];return (a.c/(mx<=m*1.3?mx:m)-1)*100}
+function regStat(k){const P=REGS[k].apts.filter(a=>a.cf!=='low');return{n:REGS[k].apts.length,m:med(P.map(a=>a.ch)),pk:med(P.map(pkOf).filter(x=>x!=null))}}
 function drawPins(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.lineJoin='round';pinHits=[];
  const items=[...DATA.pending.map(p=>({p,act:false})),...Object.values(REGS).map(R=>({R,act:true}))];
  for(const it of items){const[lat,lon]=it.act?it.R.pin:[it.p[1],it.p[2]];const[gx,gy]=toGrid(lat,lon);const[wx,wy]=W(gx,gy);const X=wx*z+px,Y=(wy-BH*2)*z+py;
@@ -281,13 +304,13 @@ function drawPins(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx
   const H=mobile()?34:56;const g=ctx.createLinearGradient(0,Y-H,0,Y);g.addColorStop(0,'rgba(255,240,140,0)');g.addColorStop(1,'rgba(255,230,90,.9)');ctx.fillStyle=g;ctx.fillRect(X-4,Y-H,8,H);
   ctx.fillStyle='#ffd84a';ctx.fillRect(X-6,Y-6,12,8);ctx.strokeStyle='#5a4200';ctx.lineWidth=2;ctx.strokeRect(X-6,Y-6,12,8);
   const st=regStat(it.R.key);const mob=mobile();const F1=mob?"15px 'Do Hyeon',sans-serif":"20px 'Do Hyeon',sans-serif";
-  const l1=mob?`${it.R.name.replace("편","")} ${fmt(st.m)}`:it.R.name,l2=`${st.n}개 단지 · 중위 ${fmt(st.m)}`;
+  const l1=mob?`${it.R.name.replace("편","")} ${fmt(st.pk)}`:it.R.name,l2=`${st.n}개 단지 · 22년 고점 대비 ${fmt(st.pk)}`;
   ctx.font="13px 'Noto Sans KR',sans-serif";const w2=mob?0:ctx.measureText(l2).width;ctx.font=F1;const w=Math.max(ctx.measureText(l1).width,w2)+(mob?18:24),hgt=mob?24:50;
   const ov=(x,y)=>x<2||x+w>cv.width/dpr-2||pinHits.some(q=>!(x+w+3<q.sb[0]||q.sb[0]+q.sb[2]+3<x||y+hgt+3<q.sb[1]||q.sb[1]+q.sb[3]+3<y));
   const cands=[[X-w/2,Y-H-hgt+6],[X+14,Y-hgt/2-12],[X-w-14,Y-hgt/2-12],[X-w/2,Y+12],[X+14,Y-H-hgt+6],[X-w-14,Y-H-hgt+6],[X+14,Y+12],[X-w-14,Y+12],[X-w/2,Y-H-2*hgt-4],[X-w/2,Y+hgt+18],[X+14,Y-H-2*hgt-4],[X-w-14,Y+hgt+18]];
   let [bx,byy]=cands.find(c=>!ov(c[0],c[1]))||cands[0];
   if(Math.abs(bx+w/2-X)>w/2||byy>Y){ctx.strokeStyle='rgba(60,40,10,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X,Y-4);ctx.lineTo(Math.max(bx,Math.min(bx+w,X)),Math.max(byy,Math.min(byy+hgt,Y)));ctx.stroke()}ctx.fillStyle='#a8793f';ctx.fillRect(bx,byy,w,hgt);ctx.strokeStyle='#3d2812';ctx.lineWidth=mob?2:3;ctx.strokeRect(bx,byy,w,hgt);
-  const cxm=bx+w/2+3;ctx.fillStyle=grade(st.m)[1];ctx.fillRect(bx+3,byy+3,mob?4:5,hgt-6);ctx.fillStyle='#1f1206';ctx.font=F1;
+  const cxm=bx+w/2+3;ctx.fillStyle=grade(st.pk)[1];ctx.fillRect(bx+3,byy+3,mob?4:5,hgt-6);ctx.fillStyle='#1f1206';ctx.font=F1;
   if(mob)ctx.fillText(l1,cxm,byy+17);else{ctx.fillText(l1,cxm,byy+22);ctx.font="13px 'Noto Sans KR',sans-serif";ctx.fillStyle='#2b1a08';ctx.fillText(l2,cxm,byy+41)}
   pinHits.push({box:[bx,byy,w,hgt],sb:[bx,byy,w,hgt],k:it.R.key});pinHits.push({box:[X-8,Y-H,16,H+8],sb:[X-6,Y-8,12,10],k:it.R.key})}
  // pending labels (small, avoid overlap)
@@ -343,7 +366,7 @@ for(const[b,p]of Object.entries(pops))$(b).onclick=()=>{const open=$(p).hidden;c
 $('gubtns').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;gsel=b.dataset.g;document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();if(view&&view.t==='rec')render()};
 $('flagonly').onclick=()=>{flagOnly=!flagOnly;$('flagonly').setAttribute('aria-pressed',flagOnly);draw()};
 $('signs').onclick=()=>{showSigns=!showSigns;$('signs').setAttribute('aria-pressed',showSigns);draw()};
-$('legend').innerHTML='<span><i class="sw" style="background:linear-gradient(#5fa53a,#3a6f22)"></i>타워 높이 = 선택한 시점의 실거래가</span>'+BINS.map(b=>`<span><i class="sw" style="background:${b[1]}"></i>임장 당시 대비 ${b[2]}</span>`).join('')+'<span><i class="sw" style="background:#9aa0a6"></i>평형 매칭이 불확실한 단지</span><span><i class="sw" style="background:#e02a1f"></i>빨간 깃발 = 단지 임장까지 한 곳</span><span><i class="sw" style="background:rgba(229,67,58,.3);border-style:dashed"></i>점선 = 임장 당시 높이(내린 단지)</span><span><i class="sw" style="background:#a8793f"></i>팻말 = 동네 등급, 누르면 동네로 이동</span><span><i class="sw" style="background:#ffd84a"></i>대한민국 지도의 금색 빛기둥 = 열린 지역</span>';
+$('legend').innerHTML='<span><i class="sw" style="background:#a8793f"></i>전국 지도 지역 팻말 % = 2022년 고점 대비 지금 가격(단지 중위값). 지역마다 임장 시점이 달라 같은 기준으로 맞췄어요.</span>'+'<span><i class="sw" style="background:linear-gradient(#5fa53a,#3a6f22)"></i>타워 높이 = 선택한 시점의 실거래가</span>'+BINS.map(b=>`<span><i class="sw" style="background:${b[1]}"></i>임장 당시 대비 ${b[2]}</span>`).join('')+'<span><i class="sw" style="background:#9aa0a6"></i>평형 매칭이 불확실한 단지</span><span><i class="sw" style="background:#e02a1f"></i>빨간 깃발 = 단지 임장까지 한 곳</span><span><i class="sw" style="background:rgba(229,67,58,.3);border-style:dashed"></i>점선 = 임장 당시 높이(내린 단지)</span><span><i class="sw" style="background:#a8793f"></i>팻말 = 동네 등급, 누르면 동네로 이동</span><span><i class="sw" style="background:#ffd84a"></i>대한민국 지도의 금색 빛기둥 = 열린 지역</span>';
 // time bar
 const tq=$('tq');
 function setQ(q,fromSpark){qSel=q;if(!dist)return;tq.value=q;$('when').innerHTML=isNow()?'최근<small>'+RECENT+' 거래</small>':QL(q).replace('년 ','년<small>')+'</small>';draw();if(view&&view.t==='apt')drawSpark(view.a);if(view&&(view.t==='dong'||view.t==='rec')&&!fromSpark)render()}
@@ -465,10 +488,22 @@ function renderFind(){$('s-title').textContent='투자 후보 찾기';
  sbody.querySelector('[data-favonly]').onclick=()=>{FS.fav=!FS.fav;render()};
  sbody.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{const a=ALL[+b.dataset.fi];const keep=view;if(!REG||a.rk!==REG.key)enterRegion(a.rk,false);if(gsel!=='all'&&a.g!==gsel){gsel='all';document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==='all'))}stack.length=0;view=keep;openApt(a,true)})}
 $('b-find').onclick=()=>{closePops();if(view&&view.t==='find')return closeSheet();stack.length=0;view=null;openView({t:'find'},false)};
+
+// ===== 첫 화면 안내 =====
+const INTROK='imc_intro_v1';
+function openIntro(){const all=Object.values(REGS).reduce((n,R)=>n+R.apts.length,0);
+ $('intro-s').innerHTML=`<div><b>${Object.keys(REGS).length}</b><span>지역</span></div><div><b>${all.toLocaleString()}</b><span>임장 단지</span></div><div><b>${RECENT.replace(/^20/,'')}</b><span>최근 거래 기준</span></div>`;
+ $('intro').hidden=false;$('hint').hidden=true}
+function closeIntro(){$('intro').hidden=true;try{localStorage.setItem(INTROK,'1')}catch(e){}}
+$('go-find').onclick=()=>{closeIntro();$('b-find').click()};
+$('go-map').onclick=()=>{closeIntro();showHint('korea')};
+$('intro-again').onclick=()=>{closePops();if(mode!=='korea')goKorea();openIntro()};
+$('go-search').onclick=()=>{closeIntro();$('q').focus()};
+{let seen=null;try{seen=localStorage.getItem(INTROK)}catch(e){}if(!seen&&!location.hash)setTimeout(openIntro,300)}
 $('sf').addEventListener('submit',e=>{e.preventDefault();go()});$('q').addEventListener('change',go);
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(sheetOpen())closeSheet();else if(zoomed)goHome();else if(mode==='region')goKorea()}});
 // modes
-const HINTS={korea:'금색 빛기둥을 누르면 그 지역 블록 지도로 들어가요.',region:'타워를 누르면 단지 정보, 팻말을 누르면 동네로 들어가요. 아래 막대로 시점을 바꿔 보세요.'};
+const HINTS={korea:'팻말 % = 2022년 고점 대비 지금 가격(단지 중위값). 금색 빛기둥을 누르면 그 지역으로 들어가요.',region:'타워를 누르면 단지 정보, 팻말을 누르면 동네로 들어가요. 아래 막대로 시점을 바꿔 보세요.'};
 function showHint(m){const h=$('hint');h.textContent=HINTS[m];h.hidden=false;h.style.opacity=1;clearTimeout(showHint.t);showHint.t=setTimeout(()=>{h.style.opacity=0;setTimeout(()=>{h.hidden=true},500)},6000)}
 function applyMode(){document.querySelector('.app').classList.toggle('kmode',mode==='korea');$('lt').textContent=mode==='korea'?'전국편':REG.name;$('lsub').textContent=mode==='korea'?'노션에 쌓아 둔 임장 기록을 실거래로 다시 쌓은 블록 세계':REG.sub;
  document.title='임장크래프트 '+(mode==='korea'?'전국편':REG.name)}
@@ -476,7 +511,7 @@ function goKorea(noPush){closeSheet(true);stopPlay();mode='korea';REG=null;A=[];
  if(!noPush&&location.hash)try{history.pushState(null,'',location.pathname+location.search)}catch(e){}
  const mv=REGS[lastReg]?REGS[lastReg].pin:null;if(mv&&!reduce){const[gx,gy]=toGrid(mv[0],mv[1]);const[wx,wy]=W(gx,gy);setView({z:hv.z*3,px:world.clientWidth/2-wx*hv.z*3,py:world.clientHeight/2-wy*hv.z*3});flyTo(hv)}else setView(hv);showHint('korea')}
 let lastReg=null;
-function enterRegion(k,fromKorea,noPush){const R=REGS[k];closeSheet(true);
+function enterRegion(k,fromKorea,noPush){const R=REGS[k];if(!$('intro').hidden){$('intro').hidden=true;try{localStorage.setItem('imc_intro_v1','1')}catch(e){}}closeSheet(true);
  const go=()=>{mode='region';REG=R;lastReg=k;A=R.apts;gsel='all';setGrid(R.terrain,R.gu,R.box,Object.keys(R.codes).join(''));placeApts();rot=0;buildTerrain();applyMode();
   $('gubtns').innerHTML='<button class="mc" data-g="all" aria-pressed="true">전체</button>'+Object.values(R.codes).map(g=>`<button class="mc" data-g="${g}" aria-pressed="false">${g}</button>`).join('');
   if(!noPush)try{history.pushState(null,'','#r-'+k);pushedReg=true}catch(e){}
