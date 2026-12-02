@@ -154,6 +154,9 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
 .is4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}.is4 div{background:#2a2a2e;border:1px solid #000;text-align:center;padding:6px 2px}.is4 b{display:block;font:19px 'Do Hyeon',sans-serif;color:#fff}.is4 span{font-size:11px;color:var(--mut)}
 .badges2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}.badges2 .bd{background:#2a2a2e;border:1px solid #000;padding:6px 8px;opacity:.45;display:grid;grid-template-columns:auto 1fr;column-gap:8px}.badges2 .bd.on{opacity:1;border-color:var(--gold)}.badges2 i{grid-row:span 2;font-style:normal;font-size:22px;align-self:center}.badges2 b{font-size:13.5px;color:var(--gold)}.badges2 span{font-size:11px;color:var(--mut)}
 .t.sc{width:100%;font-size:12.5px}.t.sc td,.t.sc th{padding:4px 3px;text-align:center}.t.sc tr[data-rk]{cursor:pointer}.t.sc tr[data-rk]:hover{background:#3a3a40}
+.rp{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;background:rgba(20,20,24,.88);border:3px solid #000;box-shadow:inset 2px 2px 0 var(--hi);padding:8px 14px;text-align:center;color:#fff;min-width:220px}
+.rp[hidden]{display:none}.rpd{font:34px 'Do Hyeon',sans-serif;color:var(--gold);line-height:1.1}.rpn{font-size:13.5px;margin:2px 0 6px}.rp .mc{min-height:30px;font-size:13px;padding:0 12px}
+.mc.big2{display:flex;width:100%;min-height:46px;font-size:16px;gap:8px;margin-bottom:10px;justify-content:center}.mc.big2 i{font-style:normal}
 </style>
 </head>
 <body>
@@ -166,6 +169,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
   <canvas id="cv" role="img" aria-label="임장 기록 아파트 블록 지도. 타워 높이는 선택한 시점의 실거래가, 색은 임장 당시 대비 변동률"></canvas>
   <div class="tip" id="tip" hidden></div>
   <div class="hint" id="hint"></div>
+  <div class="rp" id="rp" hidden><div class="rpd" id="rp-d"></div><div class="rpn" id="rp-n"></div><button class="mc" id="rp-x">닫기</button></div>
   <div class="intro" id="intro" hidden role="dialog" aria-labelledby="intro-t">
    <div class="it" id="intro-t">임장크래프트가 뭐예요?</div>
    <p>직접 발로 뛴 임장 기록의 아파트를 <b>국토부 실거래로 매달 다시 채점</b>한 블록 지도예요.</p>
@@ -313,11 +317,11 @@ function regStat(k){const P=REGS[k].apts.filter(a=>a.cf!=='low');return{n:REGS[k
 function drawPins(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.lineJoin='round';pinHits=[];
  const items=[...DATA.pending.map(p=>({p,act:false})),...Object.values(REGS).map(R=>({R,act:true}))];
  for(const it of items){const[lat,lon]=it.act?it.R.pin:[it.p[1],it.p[2]];const[gx,gy]=toGrid(lat,lon);const[wx,wy]=W(gx,gy);const X=wx*z+px,Y=(wy-BH*2)*z+py;
-  if(!it.act){ctx.fillStyle='rgba(40,40,44,.85)';ctx.fillRect(X-3,Y-10,6,10);ctx.fillStyle='#d7d7d0';ctx.fillRect(X-2,Y-9,4,4);continue}
+  if(!it.act){if(window.RP)continue;ctx.fillStyle='rgba(40,40,44,.85)';ctx.fillRect(X-3,Y-10,6,10);ctx.fillStyle='#d7d7d0';ctx.fillRect(X-2,Y-9,4,4);continue}
   const H=mobile()?34:56;const g=ctx.createLinearGradient(0,Y-H,0,Y);g.addColorStop(0,'rgba(255,240,140,0)');g.addColorStop(1,'rgba(255,230,90,.9)');ctx.fillStyle=g;ctx.fillRect(X-4,Y-H,8,H);
   ctx.fillStyle='#ffd84a';ctx.fillRect(X-6,Y-6,12,8);ctx.strokeStyle='#5a4200';ctx.lineWidth=2;ctx.strokeRect(X-6,Y-6,12,8);
-  const st=regStat(it.R.key);const mob=mobile();const F1=mob?"15px 'Do Hyeon',sans-serif":"20px 'Do Hyeon',sans-serif";
-  const l1=mob?`${it.R.name.replace("편","")} ${fmt(st.pk)}`:it.R.name,l2=`${st.n}개 단지 · 22년 고점 대비 ${fmt(st.pk)}`;
+  const st=regStat(it.R.key);const mob=mobile();if(window.RP){st.rc=it.R.apts.filter(a=>vdate(a)<=RP.t).length;if(!st.rc)continue}const F1=mob?"15px 'Do Hyeon',sans-serif":"20px 'Do Hyeon',sans-serif";
+  const l1=window.RP?(mob?`${it.R.name.replace("편","")} ${st.rc}곳`:it.R.name):(mob?`${it.R.name.replace("편","")} ${fmt(st.pk)}`:it.R.name),l2=window.RP?`${st.rc}곳 임장`:`${st.n}개 단지 · 22년 고점 대비 ${fmt(st.pk)}`;
   ctx.font="13px 'Noto Sans KR',sans-serif";const w2=mob?0:ctx.measureText(l2).width;ctx.font=F1;const w=Math.max(ctx.measureText(l1).width,w2)+(mob?18:24),hgt=mob?24:50;
   const ov=(x,y)=>x<2||x+w>cv.width/dpr-2||pinHits.some(q=>!(x+w+3<q.sb[0]||q.sb[0]+q.sb[2]+3<x||y+hgt+3<q.sb[1]||q.sb[1]+q.sb[3]+3<y));
   const cands=[[X-w/2,Y-H-hgt+6],[X+14,Y-hgt/2-12],[X-w-14,Y-hgt/2-12],[X-w/2,Y+12],[X+14,Y-H-hgt+6],[X-w-14,Y-H-hgt+6],[X+14,Y+12],[X-w-14,Y+12],[X-w/2,Y-H-2*hgt-4],[X-w/2,Y+hgt+18],[X+14,Y-H-2*hgt-4],[X-w-14,Y+hgt+18]];
@@ -328,7 +332,7 @@ function drawPins(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx
   pinHits.push({box:[bx,byy,w,hgt],sb:[bx,byy,w,hgt],k:it.R.key});pinHits.push({box:[X-8,Y-H,16,H+8],sb:[X-6,Y-8,12,10],k:it.R.key})}
  // pending labels (small, avoid overlap)
  ctx.font="12px 'Noto Sans KR',sans-serif";const placed=pinHits.map(p=>p.box);
- for(const p of DATA.pending){const[gx,gy]=toGrid(p[1],p[2]);const[wx,wy]=W(gx,gy);const X=wx*z+px,Y=(wy-BH*2)*z+py-14;const t=p[0]+' 준비중';const w=ctx.measureText(t).width+10;const b=[X-w/2,Y-14,w,16];
+ for(const p of (window.RP?[]:DATA.pending)){const[gx,gy]=toGrid(p[1],p[2]);const[wx,wy]=W(gx,gy);const X=wx*z+px,Y=(wy-BH*2)*z+py-14;const t=p[0]+' 준비중';const w=ctx.measureText(t).width+10;const b=[X-w/2,Y-14,w,16];
   if(placed.some(q=>!(b[0]+b[2]<q[0]||q[0]+q[2]<b[0]||b[1]+b[3]<q[1]||q[1]+q[3]<b[1])))continue;placed.push(b);ctx.fillStyle='rgba(20,20,24,.72)';ctx.fillRect(b[0],b[1],b[2],b[3]);ctx.fillStyle='#e8e8e2';ctx.fillText(t,X,Y-2)}
  ctx.textAlign='start'}
 function pick(mx,my){if(mode==='korea'){for(const p of pinHits){const b=p.box;if(mx>=b[0]-6&&mx<=b[0]+b[2]+6&&my>=b[1]-6&&my<=b[1]+b[3]+10)return{pin:p.k}}return null}
@@ -530,6 +534,22 @@ function renderChg(){$('s-title').textContent='이번 달 변화';const C=DATA.c
  sbody.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{const a=ALL[+b.dataset.fi];const keep=view;if(!REG||a.rk!==REG.key)enterRegion(a.rk,false);if(gsel!=='all'&&a.g!==gsel){gsel='all';document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==='all'))}stack.length=0;view=keep;openApt(a,true)})}
 $('b-chg').onclick=()=>{closePops();if(view&&view.t==='chg')return closeSheet();stack.length=0;view=null;openView({t:'chg'},false)};
 
+// ===== 임장 여정 (리플레이 + 시기별 성적) =====
+function vdate(a){if(a._vd!=null)return a._vd;const m=(a.bl||'').match(/(\d{4})[.\s]*(\d{2})?/);let v=1e9;if(m){const y=+m[1];let mo=m[2]?+m[2]:(/상반기/.test(a.bl)?4:/하반기/.test(a.bl)?10:6);v=y*12+mo-1}return a._vd=v}
+const vlab=v=>`${Math.floor(v/12)}.${String(v%12+1).padStart(2,'0')}`;
+window.RP=null;let rpTimer=null;
+function stopReplay(){clearInterval(rpTimer);rpTimer=null;window.RP=null;$('rp').hidden=true;draw()}
+function startReplay(){closeSheet();closePops();if(REG)goKorea();const ds=ALL.map(vdate).filter(v=>v<1e9),t0=Math.min(...ds),t1=Math.max(...ds);
+ window.RP={t:t0-1};$('rp').hidden=false;$('hint').hidden=true;let t=t0-1;clearInterval(rpTimer);
+ const tick=()=>{t++;window.RP.t=t;const n=ALL.filter(a=>vdate(a)<=t).length,r=Object.values(REGS).filter(R=>R.apts.some(a=>vdate(a)<=t)).length;
+  $('rp-d').textContent=vlab(t);$('rp-n').textContent=`${r}개 지역 · ${n.toLocaleString()}곳 임장`;draw();if(t>=t1){clearInterval(rpTimer);rpTimer=null;$('rp-n').textContent+=' · 여정 끝!'}};
+ tick();rpTimer=setInterval(tick,450)}
+$('rp-x').onclick=stopReplay;
+function periodTable(){const md=v=>{v=v.filter(x=>x!=null).sort((a,b)=>a-b);if(!v.length)return null;const n=v.length;return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2};
+ const B={};for(const a of ALL){const v=vdate(a);if(v>=1e9)continue;const y=Math.floor(v/12),h=v%12<6?'상반기':'하반기';const k=y+' '+h;(B[k]=B[k]||[]).push(a)}
+ return Object.keys(B).sort().map(k=>{const L=B[k].filter(a=>a.cf!=='low'&&a.b&&a.c),G=L.filter(a=>a.gok&&a.roi!=null);const regs=[...new Set(B[k].map(a=>REGS[a.rk].name.replace('편','')))].join('·');
+  return `<tr><td>${k.replace('20','\'')}</td><td style="text-align:left">${esc(regs)}</td><td>${B[k].length}</td><td>${L.length?Math.round(L.filter(a=>a.ch>0).length/L.length*100):0}%</td><td>${fmt(md(L.map(a=>a.ch)))}</td><td>${G.length?fmt(md(G.map(a=>a.roi))):'—'}</td></tr>`}).join('')}
+
 // ===== 임장 성적표 + 도감 =====
 function renderScore(){$('s-title').textContent='임장 성적표';
  const md=v=>{v=v.filter(x=>x!=null).sort((a,b)=>a-b);if(!v.length)return null;const n=v.length;return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2};
@@ -544,6 +564,7 @@ function renderScore(){$('s-title').textContent='임장 성적표';
  const row=a=>`<button class="fr" data-fi="${ALL.indexOf(a)}"><div class="t1"><span class="nm">${esc(a.n)}</span><span class="gp ${a.roi>=0?'up':'dn'}">${a.roi>0?'+':''}${a.roi}%</span></div><div class="t2">${esc(REGS[a.rk].city)} ${esc(a.d)} · ${a.bl||''} · 갭 ${won(a.gap)} → 시세 ${a.c-a.b>=0?'+':''}${(a.c-a.b).toFixed(2)}억</div></button>`;
  const fd=md(fl.map(a=>a.ch)),nd=md(nf.map(a=>a.ch));
  sbody.innerHTML=`<div class="fnd">
+ <button class="mc gold big2" id="go-rp"><i>▶</i>임장 여정 재생</button>
  <div class="lab" style="font-size:15px;color:var(--gold)">임장 도감</div>
  <div class="is4"><div><b>${ALL.length.toLocaleString()}</b><span>임장 단지</span></div><div><b>${flags}</b><span>깃발</span></div><div><b>${nreg}</b><span>지역</span></div><div><b>${BAD.filter(b=>b[3]).length}/${BAD.length}</b><span>업적</span></div></div>
  <div class="badges2">${BAD.map(b=>`<div class="bd ${b[3]?'on':''}"><i>${b[0]}</i><b>${b[1]}</b><span>${b[2]}</span></div>`).join('')}</div>
@@ -553,11 +574,13 @@ function renderScore(){$('s-title').textContent='임장 성적표';
  <div class="box"><div class="bt">깃발 단지 vs 목록만 적은 단지</div><div class="meta">깃발(직접 걸어 본 곳) ${fl.length}곳은 오른 비율 ${upr(fl)}%, 중위 ${fmt(fd)}. 목록만 적은 곳 ${nf.length}곳은 오른 비율 ${upr(nf)}%, 중위 ${fmt(nd)}.<br>${fd!=null&&nd!=null?(fd>=nd?'직접 걸어 본 곳이 더 잘 올랐어요.':'직접 걸어 본 곳이 오히려 덜 올랐어요. 지역과 임장 시점이 섞인 결과라, 아래 지역별 표와 함께 보세요.'):''}</div></div>
  <div class="lab">지역별 성적 (중위 변동 높은 순)</div>
  <table class="t sc"><tr><th>지역</th><th>임장 시점</th><th>단지</th><th>오른 비율</th><th>중위 변동</th><th>갭 중위</th></tr>${regRows.map(x=>`<tr data-rk="${x.R.key}"><td>${esc(x.R.name.replace('편',''))}</td><td>${esc(x.per)}</td><td>${x.n}</td><td>${x.up}%</td><td>${fmt(x.ch)}</td><td>${x.roi==null?'—':fmt(x.roi)}</td></tr>`).join('')}</table>
+ <div class="lab" style="font-size:15px;color:var(--gold);margin-top:16px">시기별 성적 (임장한 때 기준)</div><div class="meta">언제 임장했는지에 따라 성적이 얼마나 달랐는지 보여 줘요. 시장이 비쌌던 때 본 곳과 쌌던 때 본 곳을 비교해 보세요.</div>
+ <table class="t sc"><tr><th>임장 시기</th><th>지역</th><th>단지</th><th>오른 비율</th><th>중위 변동</th><th>갭 중위</th></tr>${periodTable()}</table>
  <div class="lab" style="margin-top:14px">그때 갭 투자했다면 가장 잘된 곳</div>${best.map(row).join('')}
  <div class="lab" style="margin-top:14px">그때 갭 투자했다면 가장 아쉬운 곳</div>${worst.map(row).join('')}
  <div class="foot">갭 수익률 = (최근 매매가 − 당시 매매가) ÷ 당시 갭. 세금·중개비·대출 이자는 빠져 있어요. 지역마다 임장 시점이 달라 기간이 다른 점을 감안해 주세요. 매수·매도 권유가 아니에요.</div></div>`;
  sbody.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{const a=ALL[+b.dataset.fi];const keep=view;if(!REG||a.rk!==REG.key)enterRegion(a.rk,false);if(gsel!=='all'&&a.g!==gsel){gsel='all';document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==='all'))}stack.length=0;view=keep;openApt(a,true)});
- sbody.querySelectorAll('tr[data-rk]').forEach(r=>r.onclick=()=>{closeSheet();enterRegion(r.dataset.rk,!REG)})}
+ sbody.querySelectorAll('tr[data-rk]').forEach(r=>r.onclick=()=>{closeSheet();enterRegion(r.dataset.rk,!REG)});$('go-rp').onclick=startReplay}
 $('b-score').onclick=()=>{closePops();if(view&&view.t==='score')return closeSheet();stack.length=0;view=null;openView({t:'score'},false)};
 
 // ===== 첫 화면 안내 =====
@@ -583,7 +606,7 @@ function goKorea(noPush){closeSheet(true);stopPlay();mode='korea';REG=null;A=[];
  if(!noPush&&location.hash)try{history.pushState(null,'',location.pathname+location.search)}catch(e){}
  const mv=REGS[lastReg]?REGS[lastReg].pin:null;if(mv&&!reduce){const[gx,gy]=toGrid(mv[0],mv[1]);const[wx,wy]=W(gx,gy);setView({z:hv.z*3,px:world.clientWidth/2-wx*hv.z*3,py:world.clientHeight/2-wy*hv.z*3});flyTo(hv)}else setView(hv);showHint('korea')}
 let lastReg=null;
-function enterRegion(k,fromKorea,noPush){const R=REGS[k];if(!$('intro').hidden){$('intro').hidden=true;try{localStorage.setItem('imc_intro_v1','1')}catch(e){}}closeSheet(true);
+function enterRegion(k,fromKorea,noPush){const R=REGS[k];if(window.RP)stopReplay();if(!$('intro').hidden){$('intro').hidden=true;try{localStorage.setItem('imc_intro_v1','1')}catch(e){}}closeSheet(true);
  const go=()=>{mode='region';REG=R;lastReg=k;A=R.apts;gsel='all';setGrid(R.terrain,R.gu,R.box,Object.keys(R.codes).join(''));placeApts();rot=0;buildTerrain();applyMode();
   $('gubtns').innerHTML='<button class="mc" data-g="all" aria-pressed="true">전체</button>'+Object.values(R.codes).map(g=>`<button class="mc" data-g="${g}" aria-pressed="false">${g}</button>`).join('');
   if(!noPush)try{history.pushState(null,'','#r-'+k);pushedReg=true}catch(e){}
