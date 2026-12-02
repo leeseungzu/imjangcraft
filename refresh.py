@@ -85,7 +85,7 @@ def main(fixture=None, today=None):
     data = json.load(open('data.json', encoding='utf-8'))
     amap = json.load(open('map.json', encoding='utf-8'))
     months = months_back(WIN, today)
-    codes = sorted({seq.split('-')[0] for own, _ in amap.values() for seq in own})
+    codes = sorted({seq.split('-')[0] for R in amap.values() for v in R.values() for seq in v.split(',')})
 
     # (code, aptSeq) -> {'t': [(area, 억, ym)], 'r': [(area, 억, ym)]}
     deals = {}
@@ -118,14 +118,14 @@ def main(fixture=None, today=None):
 
     upd = stale = 0
     for rk, R in data['regions'].items():
-        for a in R['apts']:
+        for i, a in enumerate(R['apts']):
             s = a['s'] + [None] * (nq - len(a['s']))
             a['s'] = s
-            ent = amap.get(f"{rk}|{a['n']}|{a['a']}")
+            ent = amap.get(rk, {}).get(str(i))
             if not ent:
                 stale += 1
                 continue
-            own, ar = ent
+            own, ar = ent.split(','), a['a']
             T, J = [], []
             for seq in own:
                 c = seq.split('-')[0]
