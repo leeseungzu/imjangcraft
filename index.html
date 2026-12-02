@@ -151,6 +151,9 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
 .gl dl{margin:8px 0 2px;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px;line-height:1.5}
 .gl dt{color:var(--gold);white-space:nowrap}.gl dd{margin:0;color:var(--ink)}
 .gp.up{color:#7be07b}.gp.dn{color:#ff8a7a}
+.is4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}.is4 div{background:#2a2a2e;border:1px solid #000;text-align:center;padding:6px 2px}.is4 b{display:block;font:19px 'Do Hyeon',sans-serif;color:#fff}.is4 span{font-size:11px;color:var(--mut)}
+.badges2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}.badges2 .bd{background:#2a2a2e;border:1px solid #000;padding:6px 8px;opacity:.45;display:grid;grid-template-columns:auto 1fr;column-gap:8px}.badges2 .bd.on{opacity:1;border-color:var(--gold)}.badges2 i{grid-row:span 2;font-style:normal;font-size:22px;align-self:center}.badges2 b{font-size:13.5px;color:var(--gold)}.badges2 span{font-size:11px;color:var(--mut)}
+.t.sc{width:100%;font-size:12.5px}.t.sc td,.t.sc th{padding:4px 3px;text-align:center}.t.sc tr[data-rk]{cursor:pointer}.t.sc tr[data-rk]:hover{background:#3a3a40}
 </style>
 </head>
 <body>
@@ -177,6 +180,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
   <div class="fab" id="fab">
    <button class="mc gold" id="b-find" aria-label="투자 후보 찾기"><i>₩</i>후보</button>
    <button class="mc" id="b-chg" aria-label="이번 달 변화"><i>▲</i>변화</button>
+   <button class="mc" id="b-score" aria-label="임장 성적표"><i>★</i>성적</button>
    <button class="mc rg" id="b-rec" aria-label="정복 기록 열기"><i>★</i>기록</button>
    <button class="mc rg" id="b-filter" aria-expanded="false" aria-controls="pop-filter"><i>⚑</i>보기</button>
    <button class="mc" id="b-legend" aria-expanded="false" aria-controls="pop-legend"><i>?</i>범례</button>
@@ -396,7 +400,7 @@ $('b-rec').onclick=()=>{closePops();if(view&&view.t==='rec')return closeSheet();
 const liA=(a,i,right)=>`<button class="li" data-id="${a.id}"><span class="grade" style="background:${colOf(a)}">${i}</span><span>${esc(a.n)} <small>${right[0]}</small></span><span class="num ${right[2]>=0?'up':'dn'}">${right[1]}</span></button>`;
 function bindFav(a){const b=$('favbtn');if(!b)return;b.onclick=()=>{const k=favId(a);FAV.has(k)?FAV.delete(k):FAV.add(k);saveFav();b.setAttribute('aria-pressed',FAV.has(k));b.textContent=FAV.has(k)?'★ 관심 단지':'☆ 관심 단지에 추가'}}
 function render(){$('s-back').hidden=!stack.length;
- if(view.t==='apt'){renderApt(view.a);return bindFav(view.a)}if(view.t==='dong')return renderDong(view.d);if(view.t==='find')return renderFind();if(view.t==='chg')return renderChg();renderRec()}
+ if(view.t==='apt'){renderApt(view.a);return bindFav(view.a)}if(view.t==='dong')return renderDong(view.d);if(view.t==='find')return renderFind();if(view.t==='chg')return renderChg();if(view.t==='score')return renderScore();renderRec()}
 function bindLists(){sbody.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openApt(A[+b.dataset.id],true));sbody.querySelectorAll('[data-dong]').forEach(b=>b.onclick=()=>openDong(dongs[b.dataset.dong],true))}
 function gapBox(a){if(a.bj==null)return '<div class="box"><div class="bt">그때 갭 투자했다면</div><div class="meta">이 평형의 당시 전세 거래가 없어 계산하지 못했어요.</div></div>';
  const jr0=Math.round(a.bj/a.b*100),jr1=a.cj?Math.round(a.cj/a.c*100):null;
@@ -525,6 +529,36 @@ function renderChg(){$('s-title').textContent='이번 달 변화';const C=DATA.c
  <div class="foot">한두 건 거래로 크게 움직일 수 있으니 거래 건수와 단지 상세의 시세 흐름을 함께 보세요. 매수·매도 권유가 아니에요.</div></div>`;
  sbody.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{const a=ALL[+b.dataset.fi];const keep=view;if(!REG||a.rk!==REG.key)enterRegion(a.rk,false);if(gsel!=='all'&&a.g!==gsel){gsel='all';document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==='all'))}stack.length=0;view=keep;openApt(a,true)})}
 $('b-chg').onclick=()=>{closePops();if(view&&view.t==='chg')return closeSheet();stack.length=0;view=null;openView({t:'chg'},false)};
+
+// ===== 임장 성적표 + 도감 =====
+function renderScore(){$('s-title').textContent='임장 성적표';
+ const md=v=>{v=v.filter(x=>x!=null).sort((a,b)=>a-b);if(!v.length)return null;const n=v.length;return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2};
+ const ok=ALL.filter(a=>a.cf!=='low'&&a.b&&a.c),fl=ok.filter(a=>a.f),nf=ok.filter(a=>!a.f),g=ok.filter(a=>a.gok&&a.roi!=null);
+ const upr=L=>L.length?Math.round(L.filter(a=>a.ch>0).length/L.length*100):0;
+ const flags=ALL.filter(a=>a.f).length,nreg=Object.keys(REGS).length;
+ const BAD=[['🏠','첫 100단지','임장 단지 100곳 기록',ALL.length>=100],['🏘','500단지 돌파','임장 단지 500곳 기록',ALL.length>=500],['🏙','천 단지 장인','임장 단지 1,000곳 기록',ALL.length>=1000],
+  ['🚩','깃발 100개','단지 안까지 걸어 본 곳 100곳',flags>=100],['🏁','깃발 500개','단지 안까지 걸어 본 곳 500곳',flags>=500],['🗺','5개 지역 개척','지역 지도 5개 이상',nreg>=5],
+  ['🧭','전국 임장러','지역 지도 9개 이상',nreg>=9],['🏆','2,000단지 마스터','임장 단지 2,000곳 기록',ALL.length>=2000],['👑','깃발 1,000개','단지 안까지 걸어 본 곳 1,000곳',flags>=1000],['🌏','12개 지역 정복','지역 지도 12개 이상',nreg>=12],['🎯','갭 투자 감각','갭 투자 계산이 되는 단지 중 70% 이상이 수익',g.length&&g.filter(a=>a.roi>0).length/g.length>=0.7]];
+ const regRows=Object.values(REGS).map(R=>{const L=R.apts.filter(a=>a.cf!=='low'&&a.b&&a.c),G=L.filter(a=>a.gok&&a.roi!=null);const ds=R.apts.map(a=>(a.bl||'').match(/(\d{4})[.\s]*(\d{2})?/)).filter(Boolean).map(m=>m[1].slice(2)+(m[2]?'.'+m[2]:'')).sort();const per=ds.length?(ds[0]===ds[ds.length-1]?ds[0]:ds[0]+'~'+ds[ds.length-1]):'';return{R,per,n:R.apts.length,f:R.apts.filter(a=>a.f).length,up:upr(L),ch:md(L.map(a=>a.ch)),roi:md(G.map(a=>a.roi))}}).sort((x,y)=>(y.ch??-99)-(x.ch??-99));
+ const best=[...g].sort((x,y)=>y.roi-x.roi).slice(0,5),worst=[...g].sort((x,y)=>x.roi-y.roi).slice(0,5);
+ const row=a=>`<button class="fr" data-fi="${ALL.indexOf(a)}"><div class="t1"><span class="nm">${esc(a.n)}</span><span class="gp ${a.roi>=0?'up':'dn'}">${a.roi>0?'+':''}${a.roi}%</span></div><div class="t2">${esc(REGS[a.rk].city)} ${esc(a.d)} · ${a.bl||''} · 갭 ${won(a.gap)} → 시세 ${a.c-a.b>=0?'+':''}${(a.c-a.b).toFixed(2)}억</div></button>`;
+ const fd=md(fl.map(a=>a.ch)),nd=md(nf.map(a=>a.ch));
+ sbody.innerHTML=`<div class="fnd">
+ <div class="lab" style="font-size:15px;color:var(--gold)">임장 도감</div>
+ <div class="is4"><div><b>${ALL.length.toLocaleString()}</b><span>임장 단지</span></div><div><b>${flags}</b><span>깃발</span></div><div><b>${nreg}</b><span>지역</span></div><div><b>${BAD.filter(b=>b[3]).length}/${BAD.length}</b><span>업적</span></div></div>
+ <div class="badges2">${BAD.map(b=>`<div class="bd ${b[3]?'on':''}"><i>${b[0]}</i><b>${b[1]}</b><span>${b[2]}</span></div>`).join('')}</div>
+ <div class="lab" style="font-size:15px;color:var(--gold);margin-top:16px">임장 이후 성적</div>
+ <div class="meta">임장 당시 가격과 최근(${RECENT}) 실거래 중앙값을 비교했어요. 평형 매칭이 확실한 ${ok.length}곳이 대상이에요.</div>
+ <div class="is4"><div><b>${upr(ok)}%</b><span>오른 단지 비율</span></div><div><b>${fmt(md(ok.map(a=>a.ch)))}</b><span>중위 변동</span></div><div><b>${g.length?Math.round(g.filter(a=>a.roi>0).length/g.length*100):0}%</b><span>갭 투자 수익 비율</span></div><div><b>${fmt(md(g.map(a=>a.roi)))}</b><span>갭 투자 중위 수익률</span></div></div>
+ <div class="box"><div class="bt">깃발 단지 vs 목록만 적은 단지</div><div class="meta">깃발(직접 걸어 본 곳) ${fl.length}곳은 오른 비율 ${upr(fl)}%, 중위 ${fmt(fd)}. 목록만 적은 곳 ${nf.length}곳은 오른 비율 ${upr(nf)}%, 중위 ${fmt(nd)}.<br>${fd!=null&&nd!=null?(fd>=nd?'직접 걸어 본 곳이 더 잘 올랐어요.':'직접 걸어 본 곳이 오히려 덜 올랐어요. 지역과 임장 시점이 섞인 결과라, 아래 지역별 표와 함께 보세요.'):''}</div></div>
+ <div class="lab">지역별 성적 (중위 변동 높은 순)</div>
+ <table class="t sc"><tr><th>지역</th><th>임장 시점</th><th>단지</th><th>오른 비율</th><th>중위 변동</th><th>갭 중위</th></tr>${regRows.map(x=>`<tr data-rk="${x.R.key}"><td>${esc(x.R.name.replace('편',''))}</td><td>${esc(x.per)}</td><td>${x.n}</td><td>${x.up}%</td><td>${fmt(x.ch)}</td><td>${x.roi==null?'—':fmt(x.roi)}</td></tr>`).join('')}</table>
+ <div class="lab" style="margin-top:14px">그때 갭 투자했다면 가장 잘된 곳</div>${best.map(row).join('')}
+ <div class="lab" style="margin-top:14px">그때 갭 투자했다면 가장 아쉬운 곳</div>${worst.map(row).join('')}
+ <div class="foot">갭 수익률 = (최근 매매가 − 당시 매매가) ÷ 당시 갭. 세금·중개비·대출 이자는 빠져 있어요. 지역마다 임장 시점이 달라 기간이 다른 점을 감안해 주세요. 매수·매도 권유가 아니에요.</div></div>`;
+ sbody.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{const a=ALL[+b.dataset.fi];const keep=view;if(!REG||a.rk!==REG.key)enterRegion(a.rk,false);if(gsel!=='all'&&a.g!==gsel){gsel='all';document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==='all'))}stack.length=0;view=keep;openApt(a,true)});
+ sbody.querySelectorAll('tr[data-rk]').forEach(r=>r.onclick=()=>{closeSheet();enterRegion(r.dataset.rk,!REG)})}
+$('b-score').onclick=()=>{closePops();if(view&&view.t==='score')return closeSheet();stack.length=0;view=null;openView({t:'score'},false)};
 
 // ===== 첫 화면 안내 =====
 const INTROK='imc_intro_v1';
