@@ -84,7 +84,9 @@ def main(fixture=None, today=None):
     bootstrap()
     data = json.load(open('data.json', encoding='utf-8'))
     amap = json.load(open('map.json', encoding='utf-8'))
-    months = months_back(WIN, today)
+    months_all = months_back(WIN + 1, today)  # 지난달 비교용으로 한 달 더
+    months = months_all[1:]
+    prev_months = months_all[:-1]
     codes = sorted({seq.split('-')[0] for R in amap.values() for v in R.values() for seq in v.split(',')})
 
     # (code, aptSeq) -> {'t': [(area, 억, ym)], 'r': [(area, 억, ym)]}
@@ -95,7 +97,7 @@ def main(fixture=None, today=None):
         if not KEY:
             sys.exit('MOLIT_KEY가 비어 있어요. 저장소 Settings > Secrets에 등록해 주세요.')
         from concurrent.futures import ThreadPoolExecutor
-        jobs = [(k, c, ym) for c in codes for ym in months for k in ('t', 'r')]
+        jobs = [(k, c, ym) for c in codes for ym in months_all for k in ('t', 'r')]
         def run(job):
             k, c, ym = job
             return job, fetch(TRADE if k == 't' else RENT, c, ym)
@@ -122,6 +124,8 @@ def main(fixture=None, today=None):
     last_q = max(qs)  # 진행 중인 마지막 분기도 반영
 
     upd = stale = 0
+    JSTD = {'se': 70, 'ic': 80, 'bd': 80}
+    moves, newstd = [], []
     for rk, R in data['regions'].items():
         for i, a in enumerate(R['apts']):
             s = a['s'] + [None] * (nq - len(a['s']))
@@ -143,6 +147,11 @@ def main(fixture=None, today=None):
                 v = [p for _, p, ym in T if qidx(ym) == q]
                 if v:
                     s[q] = round(med(v), 2)
+            cur_set, prev_set = set(months), set(prev_months)
+            tp = [p for _, p, ym in T if ym in prev_set]
+            jp = [p for _, p, ym in J if ym in prev_set]
+            T = [x for x in T if x[2] in cur_set]
+            J = [x for x in J if x[2] in cur_set]
             tv = [p for _, p, _ in T]
             if tv:
                 a['c'], a['cn'] = round(med(tv), 2), len(tv)
@@ -160,8 +169,19 @@ def main(fixture=None, today=None):
             if a.get('bj') and a.get('b') and a.get('c') and a['b'] - a['bj'] >= 0.3:
                 a['roi'] = round((a['c'] - a['b']) / (a['b'] - a['bj']) * 100)
                 a['gok'] = 1 if (a.get('bjn', 0) >= 3 and a['cjn'] >= 2 and a.get('cf') != 'low') else 0
+            if len(tp) >= 3 and len(tv) >= 3:
+                moves.append([rk, i, round(med(tp), 2), a['c'], round((a['c'] / med(tp) - 1) * 100, 1)])
+            std = JSTD.get(rk, 85)
+            if a['cj'] and a['cjn'] >= 2 and len(jp) >= 2 and tp:
+                jr_now, jr_prev = round(a['cj'] / a['c'] * 100), round(med(jp) / med(tp) * 100)
+                if jr_prev < std <= jr_now < 95:
+                    newstd.append([rk, i, jr_prev, jr_now])
             upd += 1
 
+    moves.sort(key=lambda x: -x[4])
+    lab = lambda ms: f'{ms[0][:4]}.{ms[0][4:]}~{ms[-1][4:]}' if ms[0][:4] == ms[-1][:4] else f'{ms[0][:4]}.{ms[0][4:]}~{ms[-1][:4]}.{ms[-1][4:]}'
+    data['changes'] = {'prev': lab(prev_months), 'cur': lab(months), 'up': [m for m in moves if m[4] > 0][:10],
+                       'down': [m for m in reversed(moves) if m[4] < 0][:10], 'newstd': newstd[:15], 'n': len(moves)}
     first, last = months[0], months[-1]
     data['nq'] = nq
     data['recent'] = f'{first[:4]}.{first[4:]}~{last[4:]}' if first[:4] == last[:4] else f'{first[:4]}.{first[4:]}~{last[:4]}.{last[4:]}'
