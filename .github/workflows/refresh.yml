@@ -20,6 +20,7 @@ jobs:
       - name: 실거래 받아서 다시 계산
         env:
           MOLIT_KEY: ${{ secrets.MOLIT_KEY }}
+          REB_KEY: ${{ secrets.REB_KEY }}
         run: python refresh.py
       - name: 바뀐 내용 저장
         run: |
