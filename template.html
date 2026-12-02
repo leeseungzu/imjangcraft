@@ -150,6 +150,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
 .gl summary{cursor:pointer;color:#9fd0ff;font-size:13.5px}
 .gl dl{margin:8px 0 2px;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px;line-height:1.5}
 .gl dt{color:var(--gold);white-space:nowrap}.gl dd{margin:0;color:var(--ink)}
+.gp.up{color:#7be07b}.gp.dn{color:#ff8a7a}
 </style>
 </head>
 <body>
@@ -167,6 +168,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
    <p>직접 발로 뛴 임장 기록의 아파트를 <b>국토부 실거래로 매달 다시 채점</b>한 블록 지도예요.</p>
    <div class="is" id="intro-s"></div>
    <button class="mc gold big" id="go-find"><i>₩</i>투자금·예산으로 살 수 있는 단지 찾기</button>
+   <button class="mc big" id="go-chg">이번 달 많이 오르고 내린 단지</button>
    <button class="mc big" id="go-map">지역 지도 둘러보기</button>
    <button class="mc big" id="go-search">단지 이름으로 찾기</button>
    <div class="ifoot">팻말 %는 지역마다 임장 시점이 달라 <b>2022년 고점 대비 지금 가격</b>으로 맞췄어요. 투자 권유가 아닌 참고용이에요.</div>
@@ -174,6 +176,7 @@ header{padding-top:calc(env(safe-area-inset-top) + 8px)!important;background:lin
   <button class="mc backbtn" id="back" hidden>← 전체 지도</button>
   <div class="fab" id="fab">
    <button class="mc gold" id="b-find" aria-label="투자 후보 찾기"><i>₩</i>후보</button>
+   <button class="mc" id="b-chg" aria-label="이번 달 변화"><i>▲</i>변화</button>
    <button class="mc rg" id="b-rec" aria-label="정복 기록 열기"><i>★</i>기록</button>
    <button class="mc rg" id="b-filter" aria-expanded="false" aria-controls="pop-filter"><i>⚑</i>보기</button>
    <button class="mc" id="b-legend" aria-expanded="false" aria-controls="pop-legend"><i>?</i>범례</button>
@@ -393,7 +396,7 @@ $('b-rec').onclick=()=>{closePops();if(view&&view.t==='rec')return closeSheet();
 const liA=(a,i,right)=>`<button class="li" data-id="${a.id}"><span class="grade" style="background:${colOf(a)}">${i}</span><span>${esc(a.n)} <small>${right[0]}</small></span><span class="num ${right[2]>=0?'up':'dn'}">${right[1]}</span></button>`;
 function bindFav(a){const b=$('favbtn');if(!b)return;b.onclick=()=>{const k=favId(a);FAV.has(k)?FAV.delete(k):FAV.add(k);saveFav();b.setAttribute('aria-pressed',FAV.has(k));b.textContent=FAV.has(k)?'★ 관심 단지':'☆ 관심 단지에 추가'}}
 function render(){$('s-back').hidden=!stack.length;
- if(view.t==='apt'){renderApt(view.a);return bindFav(view.a)}if(view.t==='dong')return renderDong(view.d);if(view.t==='find')return renderFind();renderRec()}
+ if(view.t==='apt'){renderApt(view.a);return bindFav(view.a)}if(view.t==='dong')return renderDong(view.d);if(view.t==='find')return renderFind();if(view.t==='chg')return renderChg();renderRec()}
 function bindLists(){sbody.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openApt(A[+b.dataset.id],true));sbody.querySelectorAll('[data-dong]').forEach(b=>b.onclick=()=>openDong(dongs[b.dataset.dong],true))}
 function gapBox(a){if(a.bj==null)return '<div class="box"><div class="bt">그때 갭 투자했다면</div><div class="meta">이 평형의 당시 전세 거래가 없어 계산하지 못했어요.</div></div>';
  const jr0=Math.round(a.bj/a.b*100),jr1=a.cj?Math.round(a.cj/a.c*100):null;
@@ -509,6 +512,19 @@ function renderFind(){const live=FS.mode==='live';$('s-title').textContent=live?
  sbody.querySelector('[data-favonly]').onclick=()=>{FS.fav=!FS.fav;render()};
  sbody.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{const a=ALL[+b.dataset.fi];const keep=view;if(!REG||a.rk!==REG.key)enterRegion(a.rk,false);if(gsel!=='all'&&a.g!==gsel){gsel='all';document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==='all'))}stack.length=0;view=keep;openApt(a,true)})}
 $('b-find').onclick=()=>{closePops();if(view&&view.t==='find')return closeSheet();stack.length=0;view=null;openView({t:'find'},false)};
+// ===== 이번 달 변화 =====
+function renderChg(){$('s-title').textContent='이번 달 변화';const C=DATA.changes;
+ const jump=(rk,i)=>{const a=REGS[rk]&&REGS[rk].apts[i];return a?ALL.indexOf(a):-1};
+ if(!C){sbody.innerHTML='<div class="box">다음 자동 갱신(매달 5일)부터 지난달과 비교한 변화가 여기에 보여요.</div>';return}
+ const row=(rk,i,right,sub,cls)=>{const a=REGS[rk]&&REGS[rk].apts[i];if(!a)return'';return `<button class="fr" data-fi="${ALL.indexOf(a)}"><div class="t1"><span class="nm">${esc(a.n)}</span><span class="gp ${cls||''}">${right}</span></div><div class="t2">${esc(REGS[rk].city)} ${esc(a.g)} ${esc(a.d)} · ${a.a}㎡ · ${sub}</div></button>`};
+ const sec=(t,d,items)=>`<div class="lab" style="font-size:15px;color:var(--gold);margin-top:14px">${t}</div><div class="meta" style="margin-bottom:6px">${d}</div>${items.length?items.join(''):'<div class="box">이번 달에는 해당 단지가 없어요.</div>'}`;
+ sbody.innerHTML=`<div class="fnd"><div class="meta">최근 6개월 실거래 중앙값(${C.cur})을 한 달 전 기준(${C.prev})과 비교했어요. 양쪽 모두 거래가 3건 이상인 ${C.n}개 단지가 대상이에요.</div>
+ ${sec('▲ 많이 오른 단지','매매가 중앙값이 한 달 새 가장 많이 오른 곳',C.up.map(m=>row(m[0],m[1],'+'+m[4]+'%',`${won(m[2])} → ${won(m[3])}`,'up')))}
+ ${sec('▼ 많이 내린 단지','매매가 중앙값이 한 달 새 가장 많이 내린 곳',C.down.map(m=>row(m[0],m[1],m[4]+'%',`${won(m[2])} → ${won(m[3])}`,'dn')))}
+ ${sec('★ 강의 기준을 새로 넘은 단지','전세가율이 강의 기준(서울 70%, 경기·인천 80%, 지방 85%)을 이번 달에 처음 넘은 곳. 갭 투자 후보로 새로 볼 만해요.',C.newstd.map(m=>row(m[0],m[1],'전세가율 '+m[3]+'%',`한 달 전 ${m[2]}%`)))}
+ <div class="foot">한두 건 거래로 크게 움직일 수 있으니 거래 건수와 단지 상세의 시세 흐름을 함께 보세요. 매수·매도 권유가 아니에요.</div></div>`;
+ sbody.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{const a=ALL[+b.dataset.fi];const keep=view;if(!REG||a.rk!==REG.key)enterRegion(a.rk,false);if(gsel!=='all'&&a.g!==gsel){gsel='all';document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g==='all'))}stack.length=0;view=keep;openApt(a,true)})}
+$('b-chg').onclick=()=>{closePops();if(view&&view.t==='chg')return closeSheet();stack.length=0;view=null;openView({t:'chg'},false)};
 
 // ===== 첫 화면 안내 =====
 const INTROK='imc_intro_v1';
@@ -517,6 +533,7 @@ function openIntro(){const all=Object.values(REGS).reduce((n,R)=>n+R.apts.length
  $('intro').hidden=false;$('hint').hidden=true}
 function closeIntro(){$('intro').hidden=true;try{localStorage.setItem(INTROK,'1')}catch(e){}}
 $('go-find').onclick=()=>{closeIntro();$('b-find').click()};
+$('go-chg').onclick=()=>{closeIntro();$('b-chg').click()};
 $('go-map').onclick=()=>{closeIntro();showHint('korea')};
 $('intro-again').onclick=()=>{closePops();if(mode!=='korea')goKorea();openIntro()};
 $('go-search').onclick=()=>{closeIntro();$('q').focus()};
