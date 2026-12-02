@@ -94,21 +94,26 @@ def main(fixture=None, today=None):
     else:
         if not KEY:
             sys.exit('MOLIT_KEY가 비어 있어요. 저장소 Settings > Secrets에 등록해 주세요.')
-        for c in codes:
-            for ym in months:
-                for it in fetch(TRADE, c, ym):
-                    if it.get('cdealType') == 'O':
-                        continue  # 해제된 거래
-                    a, p = num(it.get('excluUseAr')), num(it.get('dealAmount'))
+        from concurrent.futures import ThreadPoolExecutor
+        jobs = [(k, c, ym) for c in codes for ym in months for k in ('t', 'r')]
+        def run(job):
+            k, c, ym = job
+            return job, fetch(TRADE if k == 't' else RENT, c, ym)
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for n, ((k, c, ym), items) in enumerate(ex.map(run, jobs), 1):
+                for it in items:
+                    if k == 't':
+                        if it.get('cdealType') == 'O':
+                            continue  # 해제된 거래
+                        a, p = num(it.get('excluUseAr')), num(it.get('dealAmount'))
+                    else:
+                        if (num(it.get('monthlyRent')) or 0) != 0:
+                            continue  # 전세만
+                        a, p = num(it.get('excluUseAr')), num(it.get('deposit'))
                     if a and p:
-                        deals.setdefault((c, it.get('aptSeq')), {'t': [], 'r': []})['t'].append((a, p / 1e4, ym))
-                for it in fetch(RENT, c, ym):
-                    if (num(it.get('monthlyRent')) or 0) != 0:
-                        continue  # 전세만
-                    a, p = num(it.get('excluUseAr')), num(it.get('deposit'))
-                    if a and p:
-                        deals.setdefault((c, it.get('aptSeq')), {'t': [], 'r': []})['r'].append((a, p / 1e4, ym))
-            print('fetched', c, flush=True)
+                        deals.setdefault((c, it.get('aptSeq')), {'t': [], 'r': []})[k].append((a, p / 1e4, ym))
+                if n % 24 == 0:
+                    print(f'{n}/{len(jobs)} 요청 완료', flush=True)
 
     old_nq = data.get('nq', 20)
     qs = [qidx(m) for m in months]
