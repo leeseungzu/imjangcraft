@@ -1,0 +1,31 @@
+name: 월간 실거래 갱신
+
+on:
+  schedule:
+    - cron: '17 0 5 * *'   # 매달 5일 오전 9시 17분(한국 시간)
+  workflow_dispatch:        # Actions 탭에서 직접 실행
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 실거래 받아서 다시 계산
+        env:
+          MOLIT_KEY: ${{ secrets.MOLIT_KEY }}
+        run: python refresh.py
+      - name: 바뀐 내용 저장
+        run: |
+          git config user.name "imjangcraft-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json template.html index.html
+          if git diff --cached --quiet; then echo "바뀐 내용 없음"; exit 0; fi
+          git commit -m "실거래 자동 갱신 $(TZ=Asia/Seoul date +%Y-%m-%d)"
+          git push
