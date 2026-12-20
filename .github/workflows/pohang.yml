@@ -1,0 +1,28 @@
+name: 포항 실거래 받기
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 포항 매매·전월세·분양권 실거래 받기
+        env:
+          MOLIT_KEY: ${{ secrets.MOLIT_KEY }}
+        run: python pohang.py
+      - name: 저장
+        run: |
+          git config user.name "imjangcraft-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pohang.json
+          git commit -m "포항 실거래 자료 $(TZ=Asia/Seoul date +%Y-%m-%d)" || exit 0
+          git push
